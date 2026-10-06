@@ -7,14 +7,12 @@ in
 {
   inherit version sourceRevision pythonMcpVersion;
 
-  addonUrl =
-    "https://projects.blender.org/lab/blender_mcp/releases/download/v${version}/mcp-${version}.zip";
+  addonUrl = "https://projects.blender.org/lab/blender_mcp/releases/download/v${version}/mcp-${version}.zip";
   addonHash = "sha256-g4w0SfAQFchhKQZYrmfxIvCEb3iC9gpd/aDvfmqbhAM=";
 
   # `uvx` consumes this as a PEP 508 direct reference. A commit, not a branch or tag: identical
   # declarations launch identical server source even when Blender Lab moves its release refs.
-  serverSource =
-    "git+https://projects.blender.org/lab/blender_mcp.git@${sourceRevision}#subdirectory=mcp";
+  serverSource = "git+https://projects.blender.org/lab/blender_mcp.git@${sourceRevision}#subdirectory=mcp";
 
   # Blender Lab's pinned server still imports the MCP Python SDK's v1 FastMCP API, but its
   # pyproject only declares `mcp[cli]>=1.2.0`. MCP 2.x satisfies that open lower bound and then

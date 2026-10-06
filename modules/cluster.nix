@@ -73,7 +73,10 @@ let
   voices = (import ../lib/voices.nix { }).voices;
 
   declared = lib.filterAttrs (_: w: w.enable) cfg.applications;
-  workloads = lib.mapAttrsToList (name: w: { inherit name w; entry = catalogue.${w.app}; }) declared;
+  workloads = lib.mapAttrsToList (name: w: {
+    inherit name w;
+    entry = catalogue.${w.app};
+  }) declared;
 
   # A catalogue reason is written as a paragraph and quoted back inside a one-line message.
   oneLine = s: lib.concatStringsSep " " (lib.filter (x: x != "") (lib.splitString "\n" s));
@@ -96,8 +99,10 @@ let
   #
   # The catalogue's one word names all three things a manifest needs a name for, so a declaration
   # never spells a container, a volume or a scratch mount path.
-  hookOf = entry: w:
-    if entry.hook == null || w.hook.configMap == null then null
+  hookOf =
+    entry: w:
+    if entry.hook == null || w.hook.configMap == null then
+      null
     else
       let
         h = entry.hook;
@@ -121,38 +126,54 @@ let
         # The durable volume it writes onto, under whatever name this deployment's manifest calls
         # it, mounted at the catalogue's own path for that directory.
         onto = {
-          name =
-            if w.state ? ${h.state}
-            then volumeNameOf h.state w.state.${h.state}
-            else h.state;
+          name = if w.state ? ${h.state} then volumeNameOf h.state w.state.${h.state} else h.state;
           mountPath = entry.state.${h.state} or null;
         };
       };
 
-  hookVolumeOf = entry: w:
-    let h = hookOf entry w; in
+  hookVolumeOf =
+    entry: w:
+    let
+      h = hookOf entry w;
+    in
     lib.optionalAttrs (h != null) {
       # NAMED, never carried: the ConfigMap's content is a file's text, and nothing in this
       # repository can hold one. Nothing here creates the object either.
       ${h.volume}.configMap = w.hook.configMap;
     };
 
-  hookInitOf = entry: w:
-    let h = hookOf entry w; in
+  hookInitOf =
+    entry: w:
+    let
+      h = hookOf entry w;
+    in
     lib.optional (h != null) {
       name = h.installer;
       image = w.hook.installerImage;
-      command = [ "sh" "-c" h.command ];
+      command = [
+        "sh"
+        "-c"
+        h.command
+      ];
       mounts = {
-        ${h.onto.name} = [{ mountPath = h.onto.mountPath; }];
-        ${h.volume} = [{ mountPath = h.source; }];
+        ${h.onto.name} = [ { mountPath = h.onto.mountPath; } ];
+        ${h.volume} = [ { mountPath = h.source; } ];
       };
     };
 
   # Whole Secrets, loaded wholesale. Nothing here can carry a secret's CONTENT, which is what makes
   # a declaration written against this module safe to publish.
-  secretsOf = w:
-    lib.listToAttrs (map (s: lib.nameValuePair s { secret = s; envFrom = true; }) w.envFromSecrets);
+  secretsOf =
+    w:
+    lib.listToAttrs (
+      map (
+        s:
+        lib.nameValuePair s {
+          secret = s;
+          envFrom = true;
+        }
+      ) w.envFromSecrets
+    );
 
   envOf = entry: w: entry.env // w.env;
   argsOf = entry: w: entry.args ++ w.args;
@@ -164,7 +185,13 @@ let
   # The factory owns the common catalogue projection. This tail carries only the three established
   # declaration shapes that are intentionally outside its common surface: whole-Secret imports,
   # the legacy nested resource record, and the catalogue/declaration split hook recipe above.
-  extendApp = { app, entry, w, ... }:
+  extendApp =
+    {
+      app,
+      entry,
+      w,
+      ...
+    }:
     app
     // {
       # The hook's volume is one this module builds, not one a declaration backs, so it is added
@@ -180,32 +207,43 @@ let
 
   # ── Assertions ────────────────────────────────────────────────────────────────────────────────
 
-  stateAssertions = lib.concatMap
-    (x:
-      let inherit (x) name w entry; in
-      [
-        {
-          assertion = lib.attrNames w.state == lib.attrNames entry.state;
-          message =
-            "nixcreative: application `${name}` must back every directory it uses, and backs "
-            + (if w.state == { } then "none" else lib.concatMapStringsSep ", " (k: "`${k}`") (lib.attrNames w.state))
-            + ". It uses: "
-            + (if entry.state == { } then "nothing"
-            else lib.concatStringsSep ", " (lib.mapAttrsToList (k: p: "`${k}` at ${p}") entry.state))
-            + ".";
-        }
-        {
-          assertion = lib.all
-            (backing: (backing.claim == null) != (backing.hostPath == null))
-            (lib.attrValues w.state);
-          message =
-            "nixcreative: application `${name}` must back each directory with EITHER an existing claim OR a "
-            + "node path, never both and never neither. A directory with no backing is a pod's own "
-            + "filesystem, which is discarded on every restart -- and a workload that sleeps restarts "
-            + "every time somebody wakes it.";
-        }
-      ])
-    workloads;
+  stateAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+    in
+    [
+      {
+        assertion = lib.attrNames w.state == lib.attrNames entry.state;
+        message =
+          "nixcreative: application `${name}` must back every directory it uses, and backs "
+          + (
+            if w.state == { } then
+              "none"
+            else
+              lib.concatMapStringsSep ", " (k: "`${k}`") (lib.attrNames w.state)
+          )
+          + ". It uses: "
+          + (
+            if entry.state == { } then
+              "nothing"
+            else
+              lib.concatStringsSep ", " (lib.mapAttrsToList (k: p: "`${k}` at ${p}") entry.state)
+          )
+          + ".";
+      }
+      {
+        assertion = lib.all (backing: (backing.claim == null) != (backing.hostPath == null)) (
+          lib.attrValues w.state
+        );
+        message =
+          "nixcreative: application `${name}` must back each directory with EITHER an existing claim OR a "
+          + "node path, never both and never neither. A directory with no backing is a pod's own "
+          + "filesystem, which is discarded on every restart -- and a workload that sleeps restarts "
+          + "every time somebody wakes it.";
+      }
+    ]
+  ) workloads;
 
   # THE GUARD FOR AN EMPTY DIRECTORY THAT IS NOT AN ERROR ANYWHERE ELSE. A node path created on
   # demand is a directory with nothing in it, and nothing in Kubernetes, in the kubelet or in the
@@ -216,47 +254,47 @@ let
   # A CLAIM IS NOT CHECKED, and that is the honest boundary rather than an omission: whether a
   # volume already holds weights is a fact about storage this repository cannot see. `hostPathType`
   # is a fact it can.
-  existenceAssertions = lib.concatMap
-    (x:
-      let inherit (x) name w entry; in
-      lib.mapAttrsToList
-        (key: reason: {
-          assertion =
-            let backing = w.state.${key} or null; in
-            backing == null
-            || backing.hostPath == null
-            || !(lib.hasSuffix "OrCreate" backing.hostPathType);
-          message =
-            "nixcreative: application `${name}` backs `${key}` with a node path that is created when it is "
-            + "missing, and `${key}` must already exist before the workload starts: "
-            + oneLine reason
-            + ". Use a `hostPathType` that refuses to start on a missing path.";
-        })
-        entry.mustExist)
-    workloads;
+  existenceAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+    in
+    lib.mapAttrsToList (key: reason: {
+      assertion =
+        let
+          backing = w.state.${key} or null;
+        in
+        backing == null || backing.hostPath == null || !(lib.hasSuffix "OrCreate" backing.hostPathType);
+      message =
+        "nixcreative: application `${name}` backs `${key}` with a node path that is created when it is "
+        + "missing, and `${key}` must already exist before the workload starts: "
+        + oneLine reason
+        + ". Use a `hostPathType` that refuses to start on a missing path.";
+    }) entry.mustExist
+  ) workloads;
 
   # THE GUARD FOR WORK THAT LANDS NOWHERE. The catalogue routes the product of the work into one of
   # the directories it declares, by telling the process a path -- and the environment a declaration
   # supplies is merged OVER the catalogue's, so an override of the wrong variable silently unhooks
   # the two. Nothing fails when that happens: renders are produced, reported, and written onto the
   # container's own filesystem, where they survive exactly until the pod restarts.
-  outputAssertions = lib.concatMap
-    (x:
-      let
-        inherit (x) name w entry;
-        key = entry.outputState;
-        path = entry.state.${key} or null;
-      in
-      lib.optional (key != null) {
-        assertion = path != null && lib.any (t: lib.hasInfix path t) (toldOf entry w);
-        message =
-          "nixcreative: application `${name}` writes its output into `${key}` at ${toString path}, and "
-          + "nothing it is told mentions that path. The catalogue points the process at that directory "
-          + "with an argument; a declaration whose `env` or `args` replaces that argument without "
-          + "repeating the path leaves every render on the pod's own filesystem, discarded at the next "
-          + "restart.";
-      })
-    workloads;
+  outputAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+      key = entry.outputState;
+      path = entry.state.${key} or null;
+    in
+    lib.optional (key != null) {
+      assertion = path != null && lib.any (t: lib.hasInfix path t) (toldOf entry w);
+      message =
+        "nixcreative: application `${name}` writes its output into `${key}` at ${toString path}, and "
+        + "nothing it is told mentions that path. The catalogue points the process at that directory "
+        + "with an argument; a declaration whose `env` or `args` replaces that argument without "
+        + "repeating the path leaves every render on the pod's own filesystem, discarded at the next "
+        + "restart.";
+    }
+  ) workloads;
 
   # THE GUARD FOR AN APPLICATION NOBODY PUBLISHES AN IMAGE OF. Most of what runs here has a
   # community container somebody maintains, and for those the catalogue names the repository and a
@@ -265,28 +303,29 @@ let
   # image a cluster actually runs was built by whoever runs it. `image = null` in the catalogue is
   # that fact, and this is what stops it becoming a silent hole: a version with nothing to hang it
   # on is not an image.
-  imageAssertions = lib.concatMap
-    (x:
-      let inherit (x) name w entry; in
-      lib.optional (entry.image != null)
-        {
-          assertion = w.image != null || w.version != null;
-          message =
-            "nixcreative: application `${name}` states neither a version nor a whole image reference. The "
-            + "catalogue publishes the repository and never a tag -- which version to run is a deployment's "
-            + "choice and there is no default anybody could pick, because a moving tag on a workload this "
-            + "slow to start is two syncs of one tree running different code.";
-        }
-      ++ lib.optional (entry.image == null) {
-        assertion = w.image != null;
-        message =
-          "nixcreative: application `${name}` has no image reference anybody publishes -- upstream ships a "
-          + "build recipe rather than a container, so every cluster runs one it built -- and this "
-          + "declaration supplies none. Give it a whole `image` reference; a `version` alone has no "
-          + "repository to hang on. Pin it by digest if you can: a cold start here is measured in minutes, "
-          + "so a moving tag is a debugging session nobody can reproduce.";
-      })
-    workloads;
+  imageAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+    in
+    lib.optional (entry.image != null) {
+      assertion = w.image != null || w.version != null;
+      message =
+        "nixcreative: application `${name}` states neither a version nor a whole image reference. The "
+        + "catalogue publishes the repository and never a tag -- which version to run is a deployment's "
+        + "choice and there is no default anybody could pick, because a moving tag on a workload this "
+        + "slow to start is two syncs of one tree running different code.";
+    }
+    ++ lib.optional (entry.image == null) {
+      assertion = w.image != null;
+      message =
+        "nixcreative: application `${name}` has no image reference anybody publishes -- upstream ships a "
+        + "build recipe rather than a container, so every cluster runs one it built -- and this "
+        + "declaration supplies none. Give it a whole `image` reference; a `version` alone has no "
+        + "repository to hang on. Pin it by digest if you can: a cold start here is measured in minutes, "
+        + "so a moving tag is a debugging session nobody can reproduce.";
+    }
+  ) workloads;
 
   # THE GUARD FOR A MODEL NOBODY CATALOGUED. `serves` is the seam between the two catalogues in
   # `lib/`, and a seam nothing checks is a typo waiting to be read as a fact. This one cannot fire
@@ -294,55 +333,56 @@ let
   # protects is an edit to `lib/applications.nix` that names a model `lib/voices.nix` does not
   # hold, which would otherwise surface as an attribute error from inside the renderer or, worse,
   # as nothing at all.
-  servesAssertions = lib.concatMap
-    (x:
-      let inherit (x) name entry; in
-      map
-        (m: {
-          assertion = voices ? ${m};
-          message =
-            "nixcreative: application `${name}` serves `${m}`, which is not in the voice catalogue. "
-            + "Catalogued models: " + lib.concatStringsSep ", " (lib.attrNames voices) + ".";
-        })
-        entry.serves)
-    workloads;
+  servesAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name entry;
+    in
+    map (m: {
+      assertion = voices ? ${m};
+      message =
+        "nixcreative: application `${name}` serves `${m}`, which is not in the voice catalogue. "
+        + "Catalogued models: "
+        + lib.concatStringsSep ", " (lib.attrNames voices)
+        + ".";
+    }) entry.serves
+  ) workloads;
 
   # THE GUARD FOR TWO DIRECTORIES ON ONE MANIFEST NAME. Renaming a volume is how a declaration
   # matches a live object, and two renames that land on one word is not a merge: the later one
   # silently replaces the earlier, and the application comes up with a directory mounted where
   # another one belongs. The hook's own volume is counted here too, because it is a name in the
   # same space even though no declaration wrote it.
-  volumeNameAssertions = lib.concatMap
-    (x:
-      let
-        inherit (x) name w entry;
-        h = hookOf entry w;
-        names = lib.mapAttrsToList volumeNameOf w.state
-          ++ lib.optional (h != null) h.volume;
-        duplicated = lib.unique (lib.filter (n: lib.count (m: m == n) names > 1) names);
-      in
-      [
-        {
-          assertion = duplicated == [ ];
-          message =
-            "nixcreative: application `${name}` puts more than one volume on the manifest name "
-            + lib.concatMapStringsSep ", " (n: "`${n}`") duplicated
-            + ". A volume name is a key: the second definition replaces the first rather than joining "
-            + "it, so one of the directories is mounted where another one belongs.";
-        }
-        {
-          # A volume name is an RFC 1123 label to Kubernetes. A value that is not one is not
-          # refused by anything between here and the API server, so a rename typed to match a live
-          # object would render happily and be rejected at apply.
-          assertion = lib.all (n: builtins.match "[a-z0-9]([-a-z0-9]*[a-z0-9])?" n != null) names;
-          message =
-            "nixcreative: application `${name}` renames a volume to something Kubernetes will not accept "
-            + "as a name. A volume name is a lowercase DNS label -- letters, digits and dashes, starting "
-            + "and ending with a letter or a digit. Nothing between here and the API server refuses it, "
-            + "so the manifest renders and the apply fails.";
-        }
-      ])
-    workloads;
+  volumeNameAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+      h = hookOf entry w;
+      names = lib.mapAttrsToList volumeNameOf w.state ++ lib.optional (h != null) h.volume;
+      duplicated = lib.unique (lib.filter (n: lib.count (m: m == n) names > 1) names);
+    in
+    [
+      {
+        assertion = duplicated == [ ];
+        message =
+          "nixcreative: application `${name}` puts more than one volume on the manifest name "
+          + lib.concatMapStringsSep ", " (n: "`${n}`") duplicated
+          + ". A volume name is a key: the second definition replaces the first rather than joining "
+          + "it, so one of the directories is mounted where another one belongs.";
+      }
+      {
+        # A volume name is an RFC 1123 label to Kubernetes. A value that is not one is not
+        # refused by anything between here and the API server, so a rename typed to match a live
+        # object would render happily and be rejected at apply.
+        assertion = lib.all (n: builtins.match "[a-z0-9]([-a-z0-9]*[a-z0-9])?" n != null) names;
+        message =
+          "nixcreative: application `${name}` renames a volume to something Kubernetes will not accept "
+          + "as a name. A volume name is a lowercase DNS label -- letters, digits and dashes, starting "
+          + "and ending with a letter or a digit. Nothing between here and the API server refuses it, "
+          + "so the manifest renders and the apply fails.";
+      }
+    ]
+  ) workloads;
 
   # THE GUARD FOR A HOOK NOBODY ASKED FOR, AND FOR HALF OF ONE. The catalogue decides whether an
   # application HAS a hook point -- an image either reads a path before it starts or it does not --
@@ -350,29 +390,36 @@ let
   # would be copied onto a path nothing ever reads. And a hook is two values or it is none: a script
   # with nothing to copy it, or a copier with nothing to copy, renders a container that does nothing
   # or no container at all, silently either way.
-  hookAssertions = lib.concatMap
-    (x:
-      let inherit (x) name w entry;h = w.hook; in
-      [
-        {
-          assertion = (h.configMap == null) == (h.installerImage == null);
-          message =
-            "nixcreative: application `${name}` names only half of a hook -- "
-            + (if h.configMap == null then "an installer image with no ConfigMap to copy from"
-            else "a ConfigMap with no image to copy it")
-            + ". Both or neither: one alone renders a workload that starts without the hook and says "
-            + "nothing about it.";
-        }
-        {
-          assertion = h.configMap == null || entry.hook != null;
-          message =
-            "nixcreative: application `${name}` supplies a hook, and its catalogue entry has no hook "
-            + "point -- nothing in that image reads a script off a path before it starts, so the file "
-            + "would be copied onto a path nobody looks at. Whether an image has such a point is "
-            + "knowledge and lives in `lib/applications.nix`.";
-        }
-      ])
-    workloads;
+  hookAssertions = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+      h = w.hook;
+    in
+    [
+      {
+        assertion = (h.configMap == null) == (h.installerImage == null);
+        message =
+          "nixcreative: application `${name}` names only half of a hook -- "
+          + (
+            if h.configMap == null then
+              "an installer image with no ConfigMap to copy from"
+            else
+              "a ConfigMap with no image to copy it"
+          )
+          + ". Both or neither: one alone renders a workload that starts without the hook and says "
+          + "nothing about it.";
+      }
+      {
+        assertion = h.configMap == null || entry.hook != null;
+        message =
+          "nixcreative: application `${name}` supplies a hook, and its catalogue entry has no hook "
+          + "point -- nothing in that image reads a script off a path before it starts, so the file "
+          + "would be copied onto a path nobody looks at. Whether an image has such a point is "
+          + "knowledge and lives in `lib/applications.nix`.";
+      }
+    ]
+  ) workloads;
 
   # A namespace outlives every workload in it, so exactly one thing may own it. Two anchors is not a
   # merge, it is two Namespace objects Argo will fight over.
@@ -381,31 +428,27 @@ let
       anchors = lib.filter (x: x.w.createNamespace) workloads;
       byNs = lib.groupBy (x: x.w.namespace) anchors;
     in
-    lib.mapAttrsToList
-      (ns: xs: {
-        assertion = lib.length xs == 1;
-        message =
-          "nixcreative: namespace `${ns}` is anchored by ${toString (lib.length xs)} applications ("
-          + lib.concatMapStringsSep ", " (x: "`${x.name}`") xs
-          + "). Exactly one workload may create a namespace.";
-      })
-      byNs;
+    lib.mapAttrsToList (ns: xs: {
+      assertion = lib.length xs == 1;
+      message =
+        "nixcreative: namespace `${ns}` is anchored by ${toString (lib.length xs)} applications ("
+        + lib.concatMapStringsSep ", " (x: "`${x.name}`") xs
+        + "). Exactly one workload may create a namespace.";
+    }) byNs;
 
   slotAssertions =
     let
       claimed = lib.filter (x: x.w.slot != null) workloads;
       bySlot = lib.groupBy (x: toString x.w.slot) claimed;
     in
-    lib.mapAttrsToList
-      (slot: xs: {
-        assertion = lib.length xs == 1;
-        message =
-          "nixcreative: slot ${slot} is claimed by ${toString (lib.length xs)} applications ("
-          + lib.concatMapStringsSep ", " (x: "`${x.name}`") xs
-          + "). A slot is one identity in several address spaces at once; two workloads on one number "
-          + "is two workloads on one address.";
-      })
-      bySlot;
+    lib.mapAttrsToList (slot: xs: {
+      assertion = lib.length xs == 1;
+      message =
+        "nixcreative: slot ${slot} is claimed by ${toString (lib.length xs)} applications ("
+        + lib.concatMapStringsSep ", " (x: "`${x.name}`") xs
+        + "). A slot is one identity in several address spaces at once; two workloads on one number "
+        + "is two workloads on one address.";
+    }) bySlot;
 
   # A warning is `{ when; message; }` -- the renderer decides whether to print it, so the condition
   # travels with the text rather than being applied here.
@@ -415,45 +458,51 @@ let
   # this deployment is commercial is not visible from here. What is visible is which weights are
   # about to be served, so the render says so out loud rather than leaving it to whoever reads the
   # model card next.
-  licenceWarnings = lib.concatMap
-    (x:
-      let inherit (x) name entry; in
-      lib.concatMap
-        (m:
-          let v = voices.${m} or null; in
-          lib.optional (v != null && v.licence.commercialUse != "yes") {
-            when = true;
-            message =
-              "nixcreative: application `${name}` serves ${v.name} (${v.hfRepo}), whose licence "
-              + "(${v.licence.name}) does not clearly permit commercial use: "
-              + oneLine (toString v.licence.caveat)
-              + " This warns rather than refuses -- non-commercial use is what such a licence is for, and "
-              + "whether this deployment is commercial is not something this repository can see.";
-          })
-        entry.serves)
-    workloads;
+  licenceWarnings = lib.concatMap (
+    x:
+    let
+      inherit (x) name entry;
+    in
+    lib.concatMap (
+      m:
+      let
+        v = voices.${m} or null;
+      in
+      lib.optional (v != null && v.licence.commercialUse != "yes") {
+        when = true;
+        message =
+          "nixcreative: application `${name}` serves ${v.name} (${v.hfRepo}), whose licence "
+          + "(${v.licence.name}) does not clearly permit commercial use: "
+          + oneLine (toString v.licence.caveat)
+          + " This warns rather than refuses -- non-commercial use is what such a licence is for, and "
+          + "whether this deployment is commercial is not something this repository can see.";
+      }
+    ) entry.serves
+  ) workloads;
 
-  warnings = lib.concatMap
-    (x:
-      let inherit (x) name w entry; in
-      [
-        {
-          when = w.scaling == "scale-to-zero" && w.wake == null;
-          message =
-            "nixcreative: application `${name}` is declared scale-to-zero with no wake front, so nothing "
-            + "brings it back. At zero replicas that is not an idle workload, it is an unreachable one.";
-        }
-        {
-          when = !entry.authenticates && w.exposure == "public";
-          message =
-            "nixcreative: application `${name}` authenticates nobody and is declared `public`. Every "
-            + "visitor gets the operator's own session, on a workload that executes graphs beside the "
-            + "weights and the output directory. This warns rather than refuses because whether an "
-            + "authenticating front sits between it and the world is something a deployment can see and "
-            + "this repository cannot -- if there is none, close it.";
-        }
-      ])
-    workloads;
+  warnings = lib.concatMap (
+    x:
+    let
+      inherit (x) name w entry;
+    in
+    [
+      {
+        when = w.scaling == "scale-to-zero" && w.wake == null;
+        message =
+          "nixcreative: application `${name}` is declared scale-to-zero with no wake front, so nothing "
+          + "brings it back. At zero replicas that is not an idle workload, it is an unreachable one.";
+      }
+      {
+        when = !entry.authenticates && w.exposure == "public";
+        message =
+          "nixcreative: application `${name}` authenticates nobody and is declared `public`. Every "
+          + "visitor gets the operator's own session, on a workload that executes graphs beside the "
+          + "weights and the output directory. This warns rather than refuses because whether an "
+          + "authenticating front sits between it and the world is something a deployment can see and "
+          + "this repository cannot -- if there is none, close it.";
+      }
+    ]
+  ) workloads;
 
   commonOptions = {
     enable = lib.mkOption {
@@ -499,7 +548,11 @@ let
     };
 
     exposure = lib.mkOption {
-      type = lib.types.enum [ "internal" "nb" "public" ];
+      type = lib.types.enum [
+        "internal"
+        "nb"
+        "public"
+      ];
       default = "internal";
       description = ''
         Who can reach it, as a CLASS rather than an address. Defaults to the closed answer, and for
@@ -509,7 +562,10 @@ let
     };
 
     scaling = lib.mkOption {
-      type = lib.types.enum [ "always" "scale-to-zero" ];
+      type = lib.types.enum [
+        "always"
+        "scale-to-zero"
+      ];
       default = "always";
       description = ''
         Whether the workload may idle to zero replicas.
@@ -525,7 +581,12 @@ let
     };
 
     wake = lib.mkOption {
-      type = lib.types.nullOr (lib.types.enum [ "keda" "sablier" ]);
+      type = lib.types.nullOr (
+        lib.types.enum [
+          "keda"
+          "sablier"
+        ]
+      );
       default = null;
       description = ''
         Which front wakes it from zero. Meaningless unless `scaling = "scale-to-zero"`, and its
@@ -571,64 +632,66 @@ let
         Backing a directory it does not use, or leaving one it does use unbacked, is an eval error
         rather than a surprise at runtime.
       '';
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          claim = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "An existing PersistentVolumeClaim, by name. Nothing here creates one.";
-          };
-          hostPath = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "A directory on the node. Pins the workload to whichever node holds it.";
-          };
-          hostPathType = lib.mkOption {
-            type = lib.types.str;
-            default = "Directory";
-            description = ''
-              The hostPath type, when a node path is what backs it. Defaults to the form that
-              REFUSES to start on a missing path, because for most of what these applications read
-              -- weights above all -- an auto-created empty directory is a workload that comes up
-              healthy and can do nothing. A directory the application populates itself is the
-              exception and says so by asking for one of the `OrCreate` forms; on a directory the
-              catalogue marks as needing to exist, asking for one is refused.
-            '';
-          };
-          readOnly = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = ''
-              Whether the mount is read-only. A real choice for a shared model store: read-only
-              costs the in-app installers that write into it and buys a workload that cannot alter
-              weights other tenants read.
-            '';
-          };
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            claim = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "An existing PersistentVolumeClaim, by name. Nothing here creates one.";
+            };
+            hostPath = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "A directory on the node. Pins the workload to whichever node holds it.";
+            };
+            hostPathType = lib.mkOption {
+              type = lib.types.str;
+              default = "Directory";
+              description = ''
+                The hostPath type, when a node path is what backs it. Defaults to the form that
+                REFUSES to start on a missing path, because for most of what these applications read
+                -- weights above all -- an auto-created empty directory is a workload that comes up
+                healthy and can do nothing. A directory the application populates itself is the
+                exception and says so by asking for one of the `OrCreate` forms; on a directory the
+                catalogue marks as needing to exist, asking for one is refused.
+              '';
+            };
+            readOnly = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Whether the mount is read-only. A real choice for a shared model store: read-only
+                costs the in-app installers that write into it and buys a workload that cannot alter
+                weights other tenants read.
+              '';
+            };
 
-          volumeName = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            example = "legacy-volume-name";
-            description = ''
-              WHAT THIS VOLUME IS CALLED IN THE RENDERED MANIFEST, when that has to be something
-              other than the name above. Defaults to the catalogue's key, which is the vocabulary
-              and the right answer for anything rendered for the first time.
+            volumeName = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "legacy-volume-name";
+              description = ''
+                WHAT THIS VOLUME IS CALLED IN THE RENDERED MANIFEST, when that has to be something
+                other than the name above. Defaults to the catalogue's key, which is the vocabulary
+                and the right answer for anything rendered for the first time.
 
-              IT EXISTS FOR ONE CASE: an object that is already running. A volume name is a manifest
-              identifier rather than a fact about the software, and renaming one on a live workload
-              rewrites the pod template -- which for an application that holds a device and takes
-              minutes to start is a real outage, in exchange for a word. So a deployment adopting an
-              existing object states the name that object has, and everything else about the
-              directory still comes from the catalogue: the path inside the container is not
-              overridable here, and cannot become a second vocabulary for the same directories.
+                IT EXISTS FOR ONE CASE: an object that is already running. A volume name is a manifest
+                identifier rather than a fact about the software, and renaming one on a live workload
+                rewrites the pod template -- which for an application that holds a device and takes
+                minutes to start is a real outage, in exchange for a word. So a deployment adopting an
+                existing object states the name that object has, and everything else about the
+                directory still comes from the catalogue: the path inside the container is not
+                overridable here, and cannot become a second vocabulary for the same directories.
 
-              THE NAMES ARE NOT ONLY LABELS. The catalogue chooses them so that a parent directory
-              sorts before a directory nested inside it; a rename that inverts such a pair is
-              warned about rather than silently accepted.
-            '';
+                THE NAMES ARE NOT ONLY LABELS. The catalogue chooses them so that a parent directory
+                sorts before a directory nested inside it; a rename that inverts such a pair is
+                warned about rather than silently accepted.
+              '';
+            };
           };
-        };
-      });
+        }
+      );
     };
 
     resources = lib.mkOption {
@@ -649,13 +712,17 @@ let
           requests = lib.mkOption {
             type = lib.types.attrsOf lib.types.str;
             default = { };
-            example = { memory = "4Gi"; };
+            example = {
+              memory = "4Gi";
+            };
             description = "Compute the scheduler must find before it will place the pod.";
           };
           limits = lib.mkOption {
             type = lib.types.attrsOf lib.types.str;
             default = { };
-            example = { memory = "24Gi"; };
+            example = {
+              memory = "24Gi";
+            };
             description = "Ceilings for the workload's own container. The device is never named here.";
           };
         };
@@ -791,9 +858,9 @@ let
     clusterVoices = lib.mkOption {
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);
       readOnly = true;
-      default = lib.listToAttrs
-        (map (x: lib.nameValuePair x.name x.entry.serves)
-          (lib.filter (x: x.entry.serves != [ ]) workloads));
+      default = lib.listToAttrs (
+        map (x: lib.nameValuePair x.name x.entry.serves) (lib.filter (x: x.entry.serves != [ ]) workloads)
+      );
       defaultText = lib.literalExpression "every declared workload that serves a named model";
       description = ''
         workload -> the models it serves, by key into `lib/voices.nix`. Nothing is rendered from it:
@@ -811,8 +878,9 @@ let
     voiceLicenceReview = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       readOnly = true;
-      default = lib.mapAttrs (_: v: v.licence.caveat)
-        (lib.filterAttrs (_: v: v.licence.commercialUse != "yes") voices);
+      default = lib.mapAttrs (_: v: v.licence.caveat) (
+        lib.filterAttrs (_: v: v.licence.commercialUse != "yes") voices
+      );
       defaultText = lib.literalExpression "every catalogued voice model whose licence is not plainly commercial-friendly";
       description = ''
         model -> what its licence restricts, for every model in the catalogue whose licence does not
@@ -853,17 +921,26 @@ let
         "args"
       ];
 
-      extraOptions = commonOptions // { version = versionOption; };
+      extraOptions = commonOptions // {
+        version = versionOption;
+      };
       extend = extendApp;
 
       # Keep the established domain sentences executable. The shared factory now also owns the
       # structural state, image, namespace-anchor, slot, volume-name, and collision invariants;
       # these assertions retain nixcreative's sharper reasons and protect its unique hook/output
       # semantics without weakening either layer.
-      assertions = _contexts:
-        stateAssertions ++ existenceAssertions ++ outputAssertions ++ imageAssertions
-        ++ servesAssertions ++ anchorAssertions ++ slotAssertions
-        ++ volumeNameAssertions ++ hookAssertions;
+      assertions =
+        _contexts:
+        stateAssertions
+        ++ existenceAssertions
+        ++ outputAssertions
+        ++ imageAssertions
+        ++ servesAssertions
+        ++ anchorAssertions
+        ++ slotAssertions
+        ++ volumeNameAssertions
+        ++ hookAssertions;
 
       # Mount-order warnings are now factory-owned and use the same resolved volume names as the
       # renderer. These retain the two domain warnings and the voice-model licence review.

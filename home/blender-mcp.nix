@@ -7,7 +7,12 @@
 # pinned official archive, then writes only the preferences this bridge needs. The Codex entry is a
 # tagged block in the existing config.toml so unrelated user and tool configuration remains owned by
 # whoever already owns it.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.nixcreative.blender.mcp;
   integration = import ../lib/blender-mcp.nix;
@@ -19,9 +24,10 @@ let
   stateDirectory = "${config.home.homeDirectory}/.local/state/nixcreative/blender-mcp";
   stampPath = "${stateDirectory}/${integration.sourceRevision}";
   codexConfigPath =
-    if cfg.codex.configPath == null
-    then "${config.home.homeDirectory}/.codex/config.toml"
-    else cfg.codex.configPath;
+    if cfg.codex.configPath == null then
+      "${config.home.homeDirectory}/.codex/config.toml"
+    else
+      cfg.codex.configPath;
 
   addonArchive = pkgs.fetchurl {
     url = integration.addonUrl;
@@ -127,7 +133,13 @@ in
       after = [ "writeBoundary" ];
       before = [ ];
       data = ''
-        export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gawk pkgs.gnugrep ]}:$PATH
+        export PATH=${
+          lib.makeBinPath [
+            pkgs.coreutils
+            pkgs.gawk
+            pkgs.gnugrep
+          ]
+        }:$PATH
         config_file=${lib.escapeShellArg codexConfigPath}
         begin=${lib.escapeShellArg managedBegin}
         end=${lib.escapeShellArg managedEnd}

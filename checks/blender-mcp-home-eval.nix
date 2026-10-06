@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Evaluates the Blender MCP Home Manager integration against the smallest honest host-option
 # surface. This checks rendered behavior without importing Home Manager as a flake dependency.
-{ pkgs, lib ? pkgs.lib }:
+{
+  pkgs,
+  lib ? pkgs.lib,
+}:
 let
   fakeHomeManager = { lib, ... }: {
     options = {
@@ -68,20 +71,24 @@ let
     "Codex registration prompts before every Blender tool call" =
       has ''default_tools_approval_mode = "prompt"'' registration;
 
-    "Codex registration uses the declared uvx binary" =
-      has ''command = "/usr/bin/uvx"'' registration;
+    "Codex registration uses the declared uvx binary" = has ''command = "/usr/bin/uvx"'' registration;
   };
 
   failed = lib.attrNames (lib.filterAttrs (_: passed: !passed) results);
 in
 if failed == [ ] then
   pkgs.runCommand "nixcreative-blender-mcp-home-eval"
-  {
-    addon = cfg.home.file.".local/share/nixcreative/blender-mcp/mcp-${integration.version}.zip".source;
-    registrationScript = pkgs.writeShellScript "register-blender-mcp" registration;
-    setupScript = pkgs.writeText "setup-blender-mcp" cfg.home.file.".local/share/nixcreative/blender-mcp/setup".text;
-    nativeBuildInputs = [ pkgs.python3 pkgs.unzip ];
-  }
+    {
+      addon = cfg.home.file.".local/share/nixcreative/blender-mcp/mcp-${integration.version}.zip".source;
+      registrationScript = pkgs.writeShellScript "register-blender-mcp" registration;
+      setupScript =
+        pkgs.writeText "setup-blender-mcp"
+          cfg.home.file.".local/share/nixcreative/blender-mcp/setup".text;
+      nativeBuildInputs = [
+        pkgs.python3
+        pkgs.unzip
+      ];
+    }
     ''
       ${pkgs.runtimeShell} -n "$registrationScript"
       ${pkgs.runtimeShell} -n "$setupScript"

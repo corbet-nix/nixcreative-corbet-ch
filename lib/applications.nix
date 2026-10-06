@@ -45,7 +45,7 @@
 # that IS a model's server -- where the model is what the image was built around rather than
 # content loaded into it. The distinction is the whole reason the second catalogue is voice-shaped
 # and not a checkpoint list; `lib/voices.nix` opens with it.
-{}:
+{ }:
 {
   applications = {
     comfyui = {

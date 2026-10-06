@@ -12,11 +12,13 @@ let
   cat = import ../lib/creative.nix { };
   blenderMcp = import ../lib/blender-mcp.nix;
 
-  mkGroup = name: table: lib.mkOption {
-    type = lib.types.listOf (lib.types.enum (lib.attrNames table));
-    default = [ ];
-    description = "Which ${name}. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
-  };
+  mkGroup =
+    name: table:
+    lib.mkOption {
+      type = lib.types.listOf (lib.types.enum (lib.attrNames table));
+      default = [ ];
+      description = "Which ${name}. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
+    };
 
   selected = lib.flatten [
     (map (k: cat.daw.${k}) cfg.daw)
@@ -91,7 +93,11 @@ in
       ++ lib.optionals cfg.blender.mcp.enable blenderMcp.archRuntimePackages
     );
     nixcreative.aurPackages = lib.unique (map (t: t.arch) (lib.filter (t: t.aur or false) selected));
-    nixcreative.nixosPackages = lib.unique (map (t: t.nixpkgs) (lib.filter (t: t.nixpkgs != null) selected));
-    nixcreative.unavailableOnNixos = lib.unique (map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected));
+    nixcreative.nixosPackages = lib.unique (
+      map (t: t.nixpkgs) (lib.filter (t: t.nixpkgs != null) selected)
+    );
+    nixcreative.unavailableOnNixos = lib.unique (
+      map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected)
+    );
   };
 }

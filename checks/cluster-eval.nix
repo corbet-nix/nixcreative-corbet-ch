@@ -14,16 +14,29 @@
 # stronger kind: a boundary nobody has to remember, because it is unwritable rather than refused.
 # `tryEval` cannot tell those apart from a guard, so the ones that ARE guards additionally have
 # their message asserted by content.
-{ pkgs, lib, nixidy, appsModule, clusterModule, values }:
+{
+  pkgs,
+  lib,
+  nixidy,
+  appsModule,
+  clusterModule,
+  values,
+}:
 
 let
   base = import values;
   voices = (import ../lib/voices.nix { }).voices;
 
-  mkEnv = v: nixidy.lib.mkEnv {
-    inherit pkgs;
-    modules = [ appsModule clusterModule v ];
-  };
+  mkEnv =
+    v:
+    nixidy.lib.mkEnv {
+      inherit pkgs;
+      modules = [
+        appsModule
+        clusterModule
+        v
+      ];
+    };
 
   # `tryEval` alone forces only WHNF. Forcing the derivation path is what actually runs the module
   # system's type checks and the assertions underneath.
@@ -31,29 +44,32 @@ let
 
   # An assertion fired, AND it is the one meant: a refusal that happens for an unrelated reason is
   # a false pass, which is exactly the failure this repository's checks exist to make impossible.
-  failsWith = infix: v:
+  failsWith =
+    infix: v:
     let
-      r = builtins.tryEval (lib.any
-        (a: !a.assertion && lib.hasInfix infix a.message)
-        (mkEnv v).config.nixidy.assertions);
+      r = builtins.tryEval (
+        lib.any (a: !a.assertion && lib.hasInfix infix a.message) (mkEnv v).config.nixidy.assertions
+      );
     in
     r.success && r.value;
 
-  warnsWith = infix: v:
+  warnsWith =
+    infix: v:
     let
-      r = builtins.tryEval (lib.any
-        (w: w.when && lib.hasInfix infix w.message)
-        (mkEnv v).config.nixidy.warnings);
+      r = builtins.tryEval (
+        lib.any (w: w.when && lib.hasInfix infix w.message) (mkEnv v).config.nixidy.warnings
+      );
     in
     r.success && r.value;
 
   # A surface with nothing declared at all, to prove the module is inert until something asks --
   # including that a platform whose namespace and project are REQUIRED does not have to be filled
   # in by a consumer who declares no workload.
-  emptyCfg = (mkEnv {
-    nixidy.target.repository = "https://example.com/example-org/example-gitops.git";
-    nixidy.target.branch = "main";
-  }).config;
+  emptyCfg =
+    (mkEnv {
+      nixidy.target.repository = "https://example.com/example-org/example-gitops.git";
+      nixidy.target.branch = "main";
+    }).config;
 
   goodCfg = (mkEnv base).config;
 
@@ -68,8 +84,12 @@ let
       emptyCfg.nixk3s.apps == { };
 
     "every declared workload reaches the grammar" =
-      lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixk3s.apps)
-      == [ "example-cloning" "example-graphs" "example-narration" "example-studio" ];
+      lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixk3s.apps) == [
+        "example-cloning"
+        "example-graphs"
+        "example-narration"
+        "example-studio"
+      ];
 
     "the established slot report is preserved by the shared factory" =
       goodCfg.nixcreative.clusterSlots == {
@@ -126,7 +146,9 @@ let
     # image; the declaration holds an object name and an image, and holds no path. What comes out is
     # a container and a volume, and every string in it is derived rather than restated.
     "the hook's container is named off the catalogue's one word, and never spelled by a declaration" =
-      let init = goodCfg.nixk3s.apps.example-graphs.init; in
+      let
+        init = goodCfg.nixk3s.apps.example-graphs.init;
+      in
       lib.length init == 1 && (lib.head init).name == "pre-start-install";
 
     "its image is the declaration's, and nothing here picks one" =
@@ -137,8 +159,10 @@ let
       (lib.head goodCfg.nixk3s.apps.example-graphs.init).command == [
         "sh"
         "-c"
-        ("mkdir -p /root/user-scripts && cp /pre-start-src/pre-start.sh /root/user-scripts/pre-start.sh"
-        + " && chmod +x /root/user-scripts/pre-start.sh")
+        (
+          "mkdir -p /root/user-scripts && cp /pre-start-src/pre-start.sh /root/user-scripts/pre-start.sh"
+          + " && chmod +x /root/user-scripts/pre-start.sh"
+        )
       ];
 
     "and it writes onto the durable directory the catalogue named, at the catalogue's own path" =
@@ -165,12 +189,15 @@ let
       && !(goodCfg.nixk3s.apps.example-studio.state ? output);
 
     "and a workload that renames nothing carries the catalogue's names unchanged" =
-      lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixk3s.apps.example-graphs.state)
-      == [ "home" "models" "output" "pre-start" ];
+      lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixk3s.apps.example-graphs.state) == [
+        "home"
+        "models"
+        "output"
+        "pre-start"
+      ];
 
     "needing the card is a catalogue fact, and it reaches the grammar as one" =
-      goodCfg.nixk3s.apps.example-graphs.gpu
-      && goodCfg.nixk3s.apps.example-studio.gpu;
+      goodCfg.nixk3s.apps.example-graphs.gpu && goodCfg.nixk3s.apps.example-studio.gpu;
 
     # THE ONE PROPERTY THE TIER IS SPLIT FOR. Three of the four workloads burn the card and one
     # does not, and the list has to say so -- a repository that treated "creative workload" as a
@@ -178,8 +205,11 @@ let
     # VRAM, and would leave the cheap half of the voice tier competing for a resource it does not
     # use.
     "the module knows which of its workloads hold a device, without deciding anything about one" =
-      lib.sort (a: b: a < b) goodCfg.nixcreative.clusterDeviceTenants
-      == [ "example-cloning" "example-graphs" "example-studio" ];
+      lib.sort (a: b: a < b) goodCfg.nixcreative.clusterDeviceTenants == [
+        "example-cloning"
+        "example-graphs"
+        "example-studio"
+      ];
 
     "and the half that does not burn the card is absent from that list rather than merely last" =
       !(lib.elem "example-narration" goodCfg.nixcreative.clusterDeviceTenants);
@@ -198,18 +228,22 @@ let
     "a workload whose model set is CONTENT names no model at all, rather than an empty guess" =
       !(goodCfg.nixcreative.clusterVoices ? example-graphs);
 
-    "every model a declared workload serves is one the voice catalogue actually holds" =
-      lib.all (m: voices ? ${m}) (lib.flatten (lib.attrValues goodCfg.nixcreative.clusterVoices));
+    "every model a declared workload serves is one the voice catalogue actually holds" = lib.all (
+      m: voices ? ${m}
+    ) (lib.flatten (lib.attrValues goodCfg.nixcreative.clusterVoices));
 
     "a declaration cannot choose which model a workload serves -- that is what the image IS" =
-      !renders (with' { nixcreative.applications.example-narration.serves = [ "chatterbox" ]; });
+      !renders (with' {
+        nixcreative.applications.example-narration.serves = [ "chatterbox" ];
+      });
 
     # THE LICENCE POSITION, published from the catalogue rather than from what is declared: it is
     # read BEFORE a workload exists, by whoever is choosing what to serve.
     "the licence review names every catalogued model whose licence is not plainly commercial" =
       lib.sort (a: b: a < b) (lib.attrNames goodCfg.nixcreative.voiceLicenceReview)
-      == lib.sort (a: b: a < b)
-        (lib.attrNames (lib.filterAttrs (_: v: v.licence.commercialUse != "yes") voices));
+      == lib.sort (a: b: a < b) (
+        lib.attrNames (lib.filterAttrs (_: v: v.licence.commercialUse != "yes") voices)
+      );
 
     "and it is not empty, because two of the catalogued models carry non-commercial weights" =
       goodCfg.nixcreative.voiceLicenceReview != { };
@@ -218,8 +252,13 @@ let
       !(warnsWith "does not clearly permit commercial use" base);
 
     "the parent directory sorts before the one nested inside it, so no mount covers another" =
-      let keys = lib.attrNames goodCfg.nixk3s.apps.example-graphs.state; in
-      lib.take 2 keys == [ "home" "models" ];
+      let
+        keys = lib.attrNames goodCfg.nixk3s.apps.example-graphs.state;
+      in
+      lib.take 2 keys == [
+        "home"
+        "models"
+      ];
 
     "a Secret is named and never carried" =
       goodCfg.nixk3s.apps.example-graphs.secrets ? example-graphs-env
@@ -231,13 +270,19 @@ let
 
     # ── Unwritable, not merely refused ────────────────────────────────────────────────────────
     "an application the catalogue does not hold is not a value this option has" =
-      !renders (with' { nixcreative.applications.example-graphs.app = "nonesuch"; });
+      !renders (with' {
+        nixcreative.applications.example-graphs.app = "nonesuch";
+      });
 
     "a declaration cannot say that a workload needs the card -- that is not one of its options" =
-      !renders (with' { nixcreative.applications.example-graphs.gpu = false; });
+      !renders (with' {
+        nixcreative.applications.example-graphs.gpu = false;
+      });
 
     "a declaration cannot say where inside the container a directory lives" =
-      !renders (with' { nixcreative.applications.example-graphs.state.models.mountPath = "/elsewhere"; });
+      !renders (with' {
+        nixcreative.applications.example-graphs.state.models.mountPath = "/elsewhere";
+      });
 
     # ── The guards, each with its message asserted ────────────────────────────────────────────
     # A VERSION AND A WHOLE REFERENCE ARE TWO WAYS TO SAY ONE THING, and saying neither is the
@@ -254,7 +299,9 @@ let
 
     "backing a directory the application does not use is refused" =
       failsWith "must back every directory it uses"
-        (with' { nixcreative.applications.example-studio.state.nowhere.hostPath = "/example/nope"; });
+        (with' {
+          nixcreative.applications.example-studio.state.nowhere.hostPath = "/example/nope";
+        });
 
     "leaving a directory it DOES use unbacked is refused" =
       failsWith "must back every directory it uses"
@@ -262,15 +309,21 @@ let
 
     "a directory backed by both a claim and a node path is refused" =
       failsWith "EITHER an existing claim OR a node path"
-        (with' { nixcreative.applications.example-graphs.state.models.claim = "example-claim"; });
+        (with' {
+          nixcreative.applications.example-graphs.state.models.claim = "example-claim";
+        });
 
     "weights on a node path that is created when missing is refused, because empty is the failure" =
       failsWith "must already exist before the workload starts"
-        (with' { nixcreative.applications.example-graphs.state.models.hostPathType = "DirectoryOrCreate"; });
+        (with' {
+          nixcreative.applications.example-graphs.state.models.hostPathType = "DirectoryOrCreate";
+        });
 
     "an override that stops routing renders into the directory it backs is refused" =
       failsWith "nothing it is told mentions that path"
-        (with' { nixcreative.applications.example-graphs.env.CLI_ARGS = "--listen 0.0.0.0"; });
+        (with' {
+          nixcreative.applications.example-graphs.env.CLI_ARGS = "--listen 0.0.0.0";
+        });
 
     # AN APPLICATION NOBODY PUBLISHES AN IMAGE OF. The catalogue carries no repository for it --
     # upstream ships a build recipe written against one vendor's compute runtime, so the container a
@@ -279,20 +332,23 @@ let
       failsWith "has no image reference anybody publishes"
         (lib.recursiveUpdate base { nixcreative.applications.example-cloning.image = lib.mkForce null; });
 
-    "and the same declaration renders as soon as it carries one" =
-      renders base;
+    "and the same declaration renders as soon as it carries one" = renders base;
 
     "two workloads anchoring one namespace is refused" =
       failsWith "Exactly one workload may create a namespace"
-        (with' { nixcreative.applications.example-studio.createNamespace = true; });
+        (with' {
+          nixcreative.applications.example-studio.createNamespace = true;
+        });
 
     "a second namespace is anchored independently, and anchoring it twice is refused too" =
       failsWith "is anchored by 2 applications"
-        (with' { nixcreative.applications.example-cloning.createNamespace = true; });
+        (with' {
+          nixcreative.applications.example-cloning.createNamespace = true;
+        });
 
-    "two workloads on one slot is refused" =
-      failsWith "is claimed by 2 applications"
-        (with' { nixcreative.applications.example-studio.slot = 12; });
+    "two workloads on one slot is refused" = failsWith "is claimed by 2 applications" (with' {
+      nixcreative.applications.example-studio.slot = 12;
+    });
 
     "supplying a hook to an application whose image reads no such path is refused" =
       failsWith "has no hook point"
@@ -305,25 +361,35 @@ let
 
     "half a hook is refused, because one half alone starts the workload without it and says nothing" =
       failsWith "names only half of a hook"
-        (with' { nixcreative.applications.example-studio.hook.configMap = "example-pre-start"; });
+        (with' {
+          nixcreative.applications.example-studio.hook.configMap = "example-pre-start";
+        });
 
     "two directories renamed onto one manifest name is refused" =
       failsWith "more than one volume on the manifest name"
-        (with' { nixcreative.applications.example-studio.state.home.volumeName = "example-renders"; });
+        (with' {
+          nixcreative.applications.example-studio.state.home.volumeName = "example-renders";
+        });
 
     "a rename the API server would reject as a name is refused here rather than at apply" =
       failsWith "lowercase DNS label"
-        (with' { nixcreative.applications.example-studio.state.home.volumeName = "Example_Renders"; });
+        (with' {
+          nixcreative.applications.example-studio.state.home.volumeName = "Example_Renders";
+        });
 
     # ── The warnings that are not refusals ────────────────────────────────────────────────────
     # Both of these are real mistakes and neither is an eval error, for the same reason: what makes
     # them mistakes is something one deployment can see and this repository cannot.
     "scale-to-zero with no wake front warns rather than refuses" =
       warnsWith "nothing brings it back"
-        (with' { nixcreative.applications.example-graphs.wake = lib.mkForce null; });
+        (with' {
+          nixcreative.applications.example-graphs.wake = lib.mkForce null;
+        });
 
     "exposing an application that authenticates nobody warns rather than refuses" =
-      let v = with' { nixcreative.applications.example-studio.exposure = "public"; }; in
+      let
+        v = with' { nixcreative.applications.example-studio.exposure = "public"; };
+      in
       warnsWith "authenticates nobody" v && renders v;
 
     # THE CATALOGUE'S NAMES CARRY A CONSTRAINT, not just a vocabulary: a parent sorts before the
@@ -332,7 +398,9 @@ let
     # and is not allowed to break it quietly.
     "a rename that puts a directory before the one it lives inside warns" =
       warnsWith "now sorts before"
-        (with' { nixcreative.applications.example-graphs.state.home.volumeName = "root"; });
+        (with' {
+          nixcreative.applications.example-graphs.state.home.volumeName = "root";
+        });
 
     "and neither warning fires on the example surface itself" =
       !(warnsWith "nothing brings it back" base)
@@ -343,18 +411,19 @@ let
   failed = lib.filter (n: !results.${n}) (lib.attrNames results);
 in
 pkgs.runCommand "nixcreative-cluster-eval" { } (
-  if failed == [ ]
-  then ''
-    echo "nixcreative: all ${toString (lib.length (lib.attrNames results))} cluster-eval properties hold"
-    touch $out
-  ''
-  else ''
-    # A QUOTED HEREDOC, not a series of `echo` calls: a property name is prose, prose contains
-    # backticks, and a backtick inside a double-quoted shell string is command substitution.
-    echo "nixcreative cluster-eval FAILED (${toString (lib.length failed)}/${toString (lib.length (lib.attrNames results))}):" >&2
-    cat >&2 <<'PROPERTIES'
-    ${lib.concatMapStringsSep "\n" (n: "  - " + n) failed}
-    PROPERTIES
-    exit 1
-  ''
+  if failed == [ ] then
+    ''
+      echo "nixcreative: all ${toString (lib.length (lib.attrNames results))} cluster-eval properties hold"
+      touch $out
+    ''
+  else
+    ''
+      # A QUOTED HEREDOC, not a series of `echo` calls: a property name is prose, prose contains
+      # backticks, and a backtick inside a double-quoted shell string is command substitution.
+      echo "nixcreative cluster-eval FAILED (${toString (lib.length failed)}/${toString (lib.length (lib.attrNames results))}):" >&2
+      cat >&2 <<'PROPERTIES'
+      ${lib.concatMapStringsSep "\n" (n: "  - " + n) failed}
+      PROPERTIES
+      exit 1
+    ''
 )

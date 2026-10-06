@@ -23,7 +23,10 @@
     };
 
     host = lib.mkOption {
-      type = lib.types.enum [ "localhost" "127.0.0.1" ];
+      type = lib.types.enum [
+        "localhost"
+        "127.0.0.1"
+      ];
       default = "127.0.0.1";
       description = "Loopback address used by Blender's MCP bridge. Non-loopback listeners are refused by type.";
     };

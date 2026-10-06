@@ -29,13 +29,22 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixidy, nixk3s }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      nixidy,
+      nixk3s,
+    }:
     let
       lib = nixpkgs.lib;
 
       # The package catalogue is resolved by evaluation alone, so it is honest on every system a
       # host might be.
-      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      supportedSystems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
       # The cluster checks are NOT, and the narrowing is on purpose: each one BUILDS a real nixidy
       # environment, so a declared platform that cannot be built here is a platform `nix flake
@@ -81,7 +90,8 @@
       # a module or opening a container.
       lib.voices = (import ./lib/voices.nix { }).voices;
 
-      checks = forAllSystems (system:
+      checks = forAllSystems (
+        system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
         in
@@ -113,8 +123,9 @@
             clusterModule = self.nixidyModules.nixcreative;
             values = ./examples/all/values.nix;
           };
-        });
+        }
+      );
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixpkgs-fmt);
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
     };
 }
