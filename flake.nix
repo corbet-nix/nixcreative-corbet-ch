@@ -23,7 +23,7 @@
     # real grammar, and the exported cluster module is constructed by the matching factory rather
     # than carrying another copy of its catalogue projection.
     nixk3s = {
-      url = "git+https://git.corbet.ch/corbet-nix/nixk3s-corbet-ch.git?allRefs=1";
+      url = "git+https://git.corbet.ch/corbet-nix/nixk3s-corbet-ch.git";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixidy.follows = "nixidy";
     };
