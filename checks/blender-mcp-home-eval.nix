@@ -23,7 +23,9 @@ let
       };
     };
 
-    config.home.homeDirectory = "/build/home";
+    # A placeholder: the build rewrites it to a directory under the build's own temp dir, because
+    # `/build` only exists inside the Nix sandbox (the arm64 runner builds without one).
+    config.home.homeDirectory = "/nixcreative-check-home";
   };
 
   evaluated = lib.evalModules {
@@ -108,22 +110,26 @@ if failed == [ ] then
       grep -F 'version = "${integration.version}"' manifest.toml
       grep -F 'blender_version_min = "5.1.0"' manifest.toml
 
-      mkdir -p /build/home/.codex
-      printf '%s\n' '[mcp_servers.existing]' 'command = "existing"' > /build/home/.codex/config.toml
-      "$registrationScript"
-      "$registrationScript"
-      grep -F '[mcp_servers.existing]' /build/home/.codex/config.toml
-      test "$(grep -Fc '# BEGIN nixcreative: blender-mcp' /build/home/.codex/config.toml)" -eq 1
-      grep -F 'default_tools_approval_mode = "prompt"' /build/home/.codex/config.toml
+      home="$PWD/home"
+      mkdir -p "$home/.codex"
+      printf '%s\n' '[mcp_servers.existing]' 'command = "existing"' > "$home/.codex/config.toml"
+      sed "s|/nixcreative-check-home|$home|g" "$registrationScript" > registration.sh
+      chmod +x registration.sh
+      ./registration.sh
+      ./registration.sh
+      grep -F '[mcp_servers.existing]' "$home/.codex/config.toml"
+      test "$(grep -Fc '# BEGIN nixcreative: blender-mcp' "$home/.codex/config.toml")" -eq 1
+      grep -F 'default_tools_approval_mode = "prompt"' "$home/.codex/config.toml"
 
       # Parse the installed file, not merely the Nix string which generates it. This catches
       # invalid TOML punctuation while also proving that uvx receives the exact dependency and
       # pinned source arguments in their required order.
-      python - <<'PY'
+      NIXCREATIVE_CHECK_HOME="$home" python - <<'PY'
+      import os
       import pathlib
       import tomllib
 
-      config_path = pathlib.Path("/build/home/.codex/config.toml")
+      config_path = pathlib.Path(os.environ["NIXCREATIVE_CHECK_HOME"]) / ".codex" / "config.toml"
       with config_path.open("rb") as handle:
           config = tomllib.load(handle)
 
