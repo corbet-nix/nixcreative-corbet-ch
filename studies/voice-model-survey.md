@@ -78,8 +78,8 @@ meet it.
 The survey recorded one model as gated behind an explicit "non-commercial use ONLY" checkbox, and
 noted the mechanical consequence: an unattended fetcher would need an authenticated token.
 
-Running [`experiments/verify-voices.sh`](../experiments/verify-voices.sh) against the hub on
-**2026-08-20** found the first half true and the second half not:
+Running [`experiments/verify-voices.sh`](../experiments/verify-voices.sh) against the hub
+found the first half true and the second half not:
 
 - the card declares the agreement, including that checkbox, in its gate fields;
 - the hub's own `gated` flag on that repository reads **false**;
@@ -109,7 +109,7 @@ Two id hazards, both cheap to hit and neither visible as an error:
 ## Dated observations
 
 Everything in this section moves, which is why none of it is in the catalogue. From a full run of
-`experiments/verify-voices.sh` on **2026-08-20**, every catalogued model's id, licence tag and gate
+`experiments/verify-voices.sh`, every catalogued model's id, licence tag and gate
 matched what was recorded. Upstream activity, from the same run:
 
 | Model | Upstream last pushed | Archived |

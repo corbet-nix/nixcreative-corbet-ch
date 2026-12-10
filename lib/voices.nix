@@ -371,7 +371,7 @@
 
       note = ''
         YOUNG, and that is a fact about the risk rather than about the model: both of its official
-        serving repositories had double-digit stars when this was recorded (2026-08-19), against
+        serving repositories had double-digit stars when this was recorded, against
         five-figure counts for everything else at this scale. Fine to try; not something to build a
         tier on before somebody else has.
       '';
@@ -462,7 +462,7 @@
           The weights are additionally published behind an agreement gate whose fields include a
           "I agree to use this model for non-commercial use ONLY" checkbox, so accepting the terms
           is part of obtaining them -- see `gated`, which records the terms and not their
-          enforcement: a run of `experiments/verify-voices.sh` on 2026-08-20 found the hub's own
+          enforcement: a run of `experiments/verify-voices.sh` found the hub's own
           enforcement flag reading false and an anonymous file request answered with a redirect
           rather than refused. The agreement is what binds; the wall is not currently up.
         '';
@@ -595,7 +595,7 @@
       note = ''
         STILL ENORMOUSLY DOWNLOADED AND STILL NOT A CANDIDATE, which is why it is written down.
         Inertia is not maintenance: the original repository's last push was 2024-08-16 and the
-        weights repository was last modified in December 2023 (recorded 2026-08-19). The licence
+        weights repository was last modified in December 2023. The licence
         settles it before the staleness has to.
       '';
     };
@@ -651,7 +651,7 @@
 
       note = ''
         Effectively unmaintained: upstream's last push was 2024-08-19 and the weights repository was
-        last modified in October 2023 (recorded 2026-08-19). Catalogued because it is supported by
+        last modified in October 2023. Catalogued because it is supported by
         the mainstream transformers library, which keeps it findable long after it stopped being a
         reasonable choice.
       '';

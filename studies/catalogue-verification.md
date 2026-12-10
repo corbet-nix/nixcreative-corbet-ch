@@ -59,9 +59,9 @@ The AUR case has a second edge that the catalogue is already shaped around: `pac
 package in the same converge down with it. That is why `lib/creative.nix` carries an `aur` flag and
 the module publishes two lists rather than one.
 
-## Dated observations
+## Observations from one run
 
-From a run on **2026-08-20**, on a host with no pacman — so the pacman half is *skipped, not
+From one run, on a host with no pacman — so the pacman half is *skipped, not
 verified*. Every catalogued nixpkgs attribute forced against this flake's locked nixpkgs:
 
 | Entry | Attribute | Forced to |
@@ -71,5 +71,5 @@ verified*. Every catalogued nixpkgs attribute forced against this flake's locked
 | `raster/krita` | `krita` | `krita-6.0.2.1` |
 | `vector/inkscape` | `inkscape` | `inkscape-1.4.4` |
 
-Versions are what the locked input happened to hold that day and are not a claim about anything.
+Versions are what the locked input happened to hold at the time and are not a claim about anything.
 The result that matters is that four of four forced rather than threw.
