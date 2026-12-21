@@ -41,6 +41,7 @@ and a consumer names its own graphics-device resource through `nixk3s.appPlatfor
 | `nixosModules.default`, `nixosModules.install` | `modules/nixos.nix` | Installs resolved packages through `environment.systemPackages` and emits warnings for unmapped or stale entries. |
 | `homeManagerModules.nixcreative`, `homeManagerModules.default`, `homeManagerModules.install` | `home/nixcreative.nix` | Installs resolved packages through `home.packages` and emits the same warnings. |
 | `homeManagerModules.blender-mcp` | `home/blender-mcp.nix` | Per-user setup for the official Blender MCP extension and its Codex entry. |
+| `homeManagerModules.ccti` | `home/ccti.nix` | Per-user XDG desktop entry and scalable SVG icon for `ccti`. |
 | `systemManagerModules.nixcreative`, `systemManagerModules.default`, `systemManagerModules.install` | `modules/arch.nix` | Imports the policy module and publishes package-name lists; installs nothing itself. |
 | `nixidyModules.nixcreative`, `nixidyModules.default` | `modules/cluster.nix` | Cluster plane: declares applications into `nixk3s.apps`. |
 | `lib.catalogue` | `lib/creative.nix` | The desktop-tool catalogue, as data. |
@@ -224,6 +225,15 @@ imports.
 | `nixcreative.blender.mcp.codex.startupTimeoutSeconds` | positive integer | `60` | Time allowed for `uvx` to start the pinned MCP server. |
 | `nixcreative.blender.mcp.codex.toolTimeoutSeconds` | positive integer | `300` | Maximum duration of one Blender MCP tool call. |
 
+### ccti desktop entry — `nixcreative.ccti.desktopEntry.*`
+
+These options are declared in `home/ccti.nix`.
+
+| Option | Type | Default | Purpose |
+|---|---|---|---|
+| `nixcreative.ccti.desktopEntry.enable` | bool | `false` | Write the XDG `.desktop` entry and scalable SVG icon for `ccti`. |
+| `nixcreative.ccti.desktopEntry.exec` | string | `"ccti"` | Command written to `Exec=` in `ccti.desktop`. |
+
 ### Cluster plane — `nixcreative.clusterPlatform.*`
 
 These options come from the shared nixk3s consumer factory and are required when a workload is
@@ -333,6 +343,7 @@ system.
 |---|---|---|
 | `checks.<system>.catalogue-eval` | all | Evaluates `modules/nixcreative.nix` with `evalModules`: an empty selection resolves to nothing; each group resolves its catalogue name; `ccti` routes to `aurPackages` and `unavailableOnNixos`; enabling the Blender MCP adds `python-cattrs`; the groups compose; Arch and AUR lists do not overlap; an uncatalogued name in each group is rejected at evaluation time. |
 | `checks.<system>.blender-mcp-home-eval` | all | Evaluates `home/blender-mcp.nix` against a minimal Home Manager option surface and asserts the staged add-on, the retrying setup service, the extension install command, and the pinned Codex server/config values. A build step checks both scripts with the shell parser, executes the setup script (expecting its retry status), inspects the add-on manifest, runs the registration twice against an existing `config.toml`, and parses the result as TOML. |
+| `checks.<system>.ccti-home-eval` | all | Evaluates `home/ccti.nix` against a minimal Home Manager stub in three cases (disabled default, enabled default `exec`, custom `exec`), then validates the rendered `.desktop` keys and `.svg` structure with Python. |
 | `checks.<system>.voices-eval` | all | Checks the voice catalogue as data: required fields, unique names, at least one `https://` source per entry, `owner/name` repository ids, the two-way `unverified` rule, the three-valued `commercialUse` judgement with a mandatory caveat, no absolute path anywhere, and the seam with `lib/applications.nix` (every served model exists; a model with `needsGpu = true` is served only by an application with `gpu = true`). |
 | `checks.x86_64-linux.cluster-eval` | `x86_64-linux` | Renders `examples/all/values.nix` through the real nixidy environment and nixk3s grammar. Asserts the control surface renders, every declaration reaches `nixk3s.apps`, ports, image handling, state backing, hook construction, volume renaming, device reports, voice reports and licence review, and that each documented refusal and warning fires on a declaration with exactly one thing wrong. |
 | `checks.x86_64-linux.cluster-render` | `x86_64-linux` | Builds the nixidy environment and reads the rendered YAML with `yq`: rendered app set, container ports, `Recreate` strategy, replica counts, GPU label and device requests, resources, mount order, hostPath and claim backings, output routing, hook init container, image tags and digests, probes, Services, namespaces, adoption options, and the absence of a device in the narration workload. |
@@ -373,7 +384,8 @@ building it, and `list` reports the available checks. The Forgejo Actions workfl
 | `modules/cluster.nix` | Cluster-plane module built on the nixk3s consumer factory. |
 | `home/nixcreative.nix` | Home Manager install backend. |
 | `home/blender-mcp.nix` | Per-user Blender MCP setup service and Codex registration. |
-| `checks/` | The five checks listed above. |
+| `home/ccti.nix` | Per-user XDG desktop entry and scalable SVG icon for `ccti`. |
+| `checks/` | The six checks listed above. |
 | `examples/all/values.nix` | Placeholder values used by the two cluster checks. Nothing in it is real. |
 | `experiments/` | `verify-packages.sh`, `verify-voices.sh`, and `open-questions.md` (candidates that could not be established). |
 | `studies/` | Findings that changed a catalogue field, a guard, or a decision. |
