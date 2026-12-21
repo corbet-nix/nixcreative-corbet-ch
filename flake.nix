@@ -100,6 +100,7 @@
           catalogue-eval = import ./checks/catalogue-eval.nix { inherit pkgs; };
           blender-mcp-home-eval = import ./checks/blender-mcp-home-eval.nix { inherit pkgs; };
           ccti-home-eval = import ./checks/ccti-home-eval.nix { inherit pkgs; };
+          backends-eval = import ./checks/backends-eval.nix { inherit pkgs; };
 
           # The voice catalogue's own evidence rule, and the seam between the two `lib/`
           # catalogues. Pure data, so it is honest on every system rather than narrowed like the
